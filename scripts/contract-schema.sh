@@ -36,17 +36,19 @@ MIGRATE_FUNCTION="${MIGRATE_FUNCTION:-migrate_schema}"
 MIGRATE_BATCH_SIZE="${MIGRATE_BATCH_SIZE:-25}"
 
 SCHEMA_SOURCE="${ROOT_DIR}/onchain/contracts/stellar_hunts/src/lib.rs"
+NFT_SCHEMA_SOURCE="${ROOT_DIR}/onchain/contracts/stellar_hunts_nft/src/lib.rs"
 
 die() {
   echo "error: $*" >&2
   exit 1
 }
 
-# Reads the expected schema version straight from the crate source so a
+# Reads the expected schema version straight from a crate source so a
 # deployed/expected mismatch is obvious.
 source_schema_version() {
-  [[ -f "${SCHEMA_SOURCE}" ]] || die "cannot find ${SCHEMA_SOURCE}"
-  sed -nE 's/.*CURRENT_SCHEMA_VERSION: u32 = ([0-9]+).*/\1/p' "${SCHEMA_SOURCE}" \
+  local source_file="${1:-${SCHEMA_SOURCE}}"
+  [[ -f "${source_file}" ]] || die "cannot find ${source_file}"
+  sed -nE 's/.*CURRENT_SCHEMA_VERSION: u32 = ([0-9]+).*/\1/p' "${source_file}" \
     | head -n 1
 }
 
@@ -97,23 +99,19 @@ inspect_contract() {
 
 cmd_inspect() {
   local expected
-  expected="$(source_schema_version)"
-  [[ -n "${expected}" ]] || die "could not read CURRENT_SCHEMA_VERSION from source"
+  expected="$(source_schema_version "${SCHEMA_SOURCE}")"
+  [[ -n "${expected}" ]] || die "could not read CURRENT_SCHEMA_VERSION from game source"
+
+  local nft_expected
+  nft_expected="$(source_schema_version "${NFT_SCHEMA_SOURCE}")"
+  [[ -n "${nft_expected}" ]] || die "could not read CURRENT_SCHEMA_VERSION from NFT source"
 
   echo "Expected schema version (from source): ${expected}"
   echo
 
   local status=0
   inspect_contract "stellar_hunts" "${HUNTS_CONTRACT_ID}" "${expected}" || status=$?
-
-  # The NFT contract has no schema version yet; report it as such rather than
-  # failing the whole inspect run.
-  printf '%-22s ' "stellar_hunts_nft"
-  if [[ -z "${NFT_CONTRACT_ID}" ]]; then
-    echo "not configured (set STELLAR_HUNTS_NFT_CONTRACT_ID)"
-  else
-    echo "not versioned yet"
-  fi
+  inspect_contract "stellar_hunts_nft" "${NFT_CONTRACT_ID}" "${nft_expected}" || status=$?
 
   return "${status}"
 }
