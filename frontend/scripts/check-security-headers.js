@@ -161,6 +161,92 @@ check('CSP contains base-uri directive', () => {
   assert(csp.includes('base-uri'), 'CSP should include a base-uri directive');
 });
 
+// 1b. Environment-specific WebSocket policy (issue #1148)
+function connectSrcTokens(csp) {
+  const match = csp.match(/connect-src ([^;]*)/);
+  return match ? match[1].trim().split(/\s+/) : [];
+}
+
+check('Production CSP does not include broad ws:/wss: schemes', () => {
+  const productionCsp = buildCsp({
+    nodeEnv: 'production',
+    apiUrl: '',
+    socketUrl: '',
+    walletConnectProjectId: '',
+    extraConnectSrc: '',
+  });
+  const tokens = connectSrcTokens(productionCsp);
+  assert(!tokens.includes('ws:'), 'Production CSP must not allow ws:');
+  assert(!tokens.includes('wss:'), 'Production CSP must not allow wss:');
+});
+
+check('Production CSP allows WalletConnect relay only when configured', () => {
+  const withoutWc = buildCsp({
+    nodeEnv: 'production',
+    apiUrl: '',
+    socketUrl: '',
+    walletConnectProjectId: '',
+    extraConnectSrc: '',
+  });
+  const withWc = buildCsp({
+    nodeEnv: 'production',
+    apiUrl: '',
+    socketUrl: '',
+    walletConnectProjectId: 'project-id',
+    extraConnectSrc: '',
+  });
+  assert(
+    !withoutWc.includes('wss://relay.walletconnect.com'),
+    'WalletConnect relay should not be allowed when NEXT_PUBLIC_WC_PROJECT_ID is unset',
+  );
+  assert(
+    withWc.includes('wss://relay.walletconnect.com'),
+    'WalletConnect relay should be allowed when NEXT_PUBLIC_WC_PROJECT_ID is set',
+  );
+});
+
+check('Production CSP derives the API REST + Socket.IO origins from an https API URL', () => {
+  const productionCsp = buildCsp({
+    nodeEnv: 'production',
+    apiUrl: 'https://api.example.com',
+    socketUrl: '',
+    walletConnectProjectId: '',
+    extraConnectSrc: '',
+  });
+  const tokens = connectSrcTokens(productionCsp);
+  assert(tokens.includes('https://api.example.com'), 'CSP should allow the configured REST API origin');
+  assert(tokens.includes('wss://api.example.com'), 'CSP should allow the matching Socket.IO wss origin');
+});
+
+check('Production CSP allows explicit Socket.IO and extra connect-src origins', () => {
+  const productionCsp = buildCsp({
+    nodeEnv: 'production',
+    apiUrl: '',
+    socketUrl: 'wss://ws.example.com',
+    walletConnectProjectId: '',
+    extraConnectSrc: 'https://extra.example.com, http://insecure.example.com, ws://bad.example.com',
+  });
+  const tokens = connectSrcTokens(productionCsp);
+  assert(tokens.includes('wss://ws.example.com'), 'CSP should allow NEXT_PUBLIC_SOCKET_URL');
+  assert(tokens.includes('https://extra.example.com'), 'CSP should allow extra https origins');
+  assert(!tokens.includes('http://insecure.example.com'), 'Production CSP must drop insecure http origins');
+  assert(!tokens.includes('ws://bad.example.com'), 'Production CSP must drop insecure ws origins');
+});
+
+check('Development CSP allows local WebSocket schemes and backend origin', () => {
+  const devCsp = buildCsp({
+    nodeEnv: 'development',
+    apiUrl: '',
+    socketUrl: '',
+    walletConnectProjectId: '',
+    extraConnectSrc: '',
+  });
+  const tokens = connectSrcTokens(devCsp);
+  assert(tokens.includes('ws:'), 'Development CSP should allow ws: for local Socket.IO');
+  assert(tokens.includes('wss:'), 'Development CSP should allow wss: for local WalletConnect');
+  assert(tokens.includes('http://localhost:3001'), 'Development CSP should allow the default local backend');
+});
+
 // 2. X-Frame-Options
 check('X-Frame-Options header is present', () => {
   const value = getHeaderValue('X-Frame-Options');

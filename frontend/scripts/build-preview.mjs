@@ -38,6 +38,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const frontendRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
+// Preview artifacts are production artifacts. Evaluate next.config.mjs with
+// NODE_ENV=production so the generated CSP uses the production WebSocket
+// policy (no broad ws:/wss: wildcards; see issue #1148).
+process.env.NODE_ENV = 'production';
+
 /** Routes relocated for the static export (see the header comment). */
 const RELOCATED_ROUTES = [path.join('app', 'api'), path.join('app', 'ref')];
 const stashDir = path.join(frontendRoot, '.preview-stash');

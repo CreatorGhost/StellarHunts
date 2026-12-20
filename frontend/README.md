@@ -171,6 +171,20 @@ from importing route, component, hook, service, or store modules.
   - `vitest.config.mjs`: Configures Vite module resolution for Vitest unit tests.
 - **Configuration Linting**: `npm run check:config` (integrated into `npm run lint`) validates that `tsconfig.json` and `jsconfig.json` contain no duplicate keys.
 
+## Content Security Policy
+
+Security headers are configured in [`next.config.mjs`](next.config.mjs). In
+production the `connect-src` directive does not allow broad `ws:`/`wss:`
+wildcards; it lists explicit `wss://` origins derived from
+`NEXT_PUBLIC_API_URL` (for Socket.IO), `NEXT_PUBLIC_SOCKET_URL`,
+`NEXT_PUBLIC_WC_PROJECT_ID` (WalletConnect relay), and
+`NEXT_PUBLIC_CSP_CONNECT_SRC` (extra comma-separated origins). Local
+development keeps `ws:`/`wss:` for a local Socket.IO server.
+
+See [`docs/security/frontend-csp.md`](../docs/security/frontend-csp.md) for the
+full environment matrix and Socket.IO/WalletConnect requirements. Run
+`npm run check:security-headers` to verify the policy.
+
 ## Related Resources
 
 - [Root project README](../README.md)
