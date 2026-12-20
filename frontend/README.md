@@ -183,7 +183,9 @@ development keeps `ws:`/`wss:` for a local Socket.IO server.
 
 See [`docs/security/frontend-csp.md`](../docs/security/frontend-csp.md) for the
 full environment matrix and Socket.IO/WalletConnect requirements. Run
-`npm run check:security-headers` to verify the policy.
+`npm run check:security-headers` to verify the policy. The backend API has a
+separate Helmet policy; shared directives must stay identical — see
+[`docs/security/csp-ownership.md`](../docs/security/csp-ownership.md).
 
 ## Related Resources
 

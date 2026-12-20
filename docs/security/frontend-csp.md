@@ -4,6 +4,10 @@ The Next.js security headers (including the `Content-Security-Policy`) are
 defined in [`frontend/next.config.mjs`](../../frontend/next.config.mjs) and
 enforced by `frontend/scripts/check-security-headers.js`.
 
+This policy covers the Next.js pages only. The backend API and Swagger UI have
+their own Helmet policy; which directives are shared and which differ on
+purpose is documented in [csp-ownership.md](csp-ownership.md).
+
 ## `connect-src` policy
 
 Every environment allows:

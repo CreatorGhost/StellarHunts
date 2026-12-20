@@ -45,8 +45,20 @@ describe('Security headers (production helmet config)', () => {
     expect(csp).toBeDefined();
     // frame-ancestors 'none' -> no other page may frame the API.
     expect(csp).toContain("frame-ancestors 'none'");
-    // default-src restricts to self + the Soroban testnet connect target.
+    // default-src restricts everything not listed to same-origin.
     expect(csp).toContain("default-src 'self'");
+  });
+
+  it('keeps script-src strict and connect-src same-origin (issue #1147)', async () => {
+    const res = await request(app.getHttpServer()).get('/probe').expect(200);
+    const csp = res.headers['content-security-policy'] as string;
+    // Swagger UI needs neither inline scripts nor eval.
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).not.toContain('unsafe-eval');
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    // Browser access to Stellar RPC is governed by the frontend policy.
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).not.toContain('soroban');
   });
 
   it('enables HSTS with a long max age and preload', async () => {
@@ -60,8 +72,8 @@ describe('Security headers (production helmet config)', () => {
 
   it('sets frame protection (X-Frame-Options)', async () => {
     const res = await request(app.getHttpServer()).get('/probe').expect(200);
-    // Helmet's frame-ancestors directive also emits the legacy header.
-    expect(res.headers['x-frame-options']).toBeDefined();
+    // Matches the frontend (DENY) and frame-ancestors 'none'.
+    expect(res.headers['x-frame-options']).toBe('DENY');
   });
 
   it('disables MIME type sniffing (X-Content-Type-Options)', async () => {

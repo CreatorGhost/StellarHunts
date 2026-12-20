@@ -19,6 +19,14 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 // which generates hosting-side `_headers` and `vercel.json` rules and injects
 // browser-enforced `<meta http-equiv>` CSP/referrer headers into exported HTML.
 // See `docs/security/static-preview-headers.md` for required CDN/hosting rules.
+//
+// Scope (issue #1147): this CSP covers the Next.js pages only. The backend
+// API / Swagger UI policy lives in `backend/src/security-headers.ts`. The
+// shared baseline (default-src, script-src, img-src, object-src,
+// frame-ancestors, base-uri, form-action, upgrade-insecure-requests, HSTS,
+// Referrer-Policy, X-Frame-Options, X-Content-Type-Options) must stay
+// identical in both files; `backend/src/security-headers.spec.ts` fails when
+// they drift. See `docs/security/csp-ownership.md`.
 
 const STELLAR_CONNECT_SRC = [
   "https://soroban-testnet.stellar.org",
