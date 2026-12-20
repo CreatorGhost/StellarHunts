@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server';
-import axios from 'axios';
-import { apiUrl } from '@/lib/api';
+import { NextResponse } from "next/server";
+import { apiClient } from "@/lib/api";
 
 /**
  * Referral stats proxy route — issue #497
@@ -25,16 +24,15 @@ export async function GET(request, { params }) {
   const cookieHeader = request.headers.get('cookie');
 
   try {
-    const backendUrl = apiUrl(`/referrals/${userId}`);
     const headers = {};
     if (authHeader) headers['authorization'] = authHeader;
     if (cookieHeader) headers['cookie'] = cookieHeader;
 
-    const response = await axios.get(backendUrl, { headers });
+    const response = await apiClient.get(`/referrals/${userId}`, { headers });
     return NextResponse.json(response.data, { status: response.status });
   } catch (error) {
-    const status = error.response?.status || 500;
-    const data = error.response?.data || { error: 'Failed to fetch referral data' };
+    const status = error.cause?.response?.status ?? error.status ?? 500;
+    const data = error.data || { error: 'Failed to fetch referral data' };
     return NextResponse.json(data, { status });
   }
 }

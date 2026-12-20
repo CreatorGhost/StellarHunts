@@ -14,9 +14,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# ─────────────────────────────────────────────────────────────────────
-# Onchain jobs (contracts)
-# ─────────────────────────────────────────────────────────────────────
 jobs:
   workflow-lint:
     name: Lint workflow YAML
@@ -132,13 +129,13 @@ jobs:
               - '**/package.json'
               - '**/package-lock.json'
               - '.github/workflows/release.yml'
-              - 'onchain/Scarb.lock'
-              - 'onchain/Scarb.toml'
               - 'onchain/Cargo.lock'
               - 'onchain/Cargo.toml'
 
-  # Helper: resolves the effective "should this job run?" boolean by OR-ing
-  # the project-specific filter with the shared/run-all signal.
+  # ───────────────────────────────────────────────────────────────────
+  # Onchain jobs: Soroban smart contracts (Rust / Cargo, wasm32v1-none).
+  # Each runs when the onchain path filter or the run-all signal matches.
+  # ───────────────────────────────────────────────────────────────────
   onchain-build:
     name: Build contracts
     needs: changes

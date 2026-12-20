@@ -20,7 +20,7 @@ describe('POST /api/referrals/track', () => {
       json: async () => ({ referrerId: 'ref-1', newUserId: 'user-2' }),
     };
 
-    const response = await POST(request as any);
+    const response = await POST(request);
     expect(response.status).toBe(401);
     const data = await response.json();
     expect(data.error).toContain('Authentication required');
@@ -38,7 +38,7 @@ describe('POST /api/referrals/track', () => {
       json: async () => ({ referrerId: 'ref-1', newUserId: 'user-2' }),
     };
 
-    (axios.post as any).mockResolvedValueOnce({
+    axios.post.mockResolvedValueOnce({
       status: 200,
       data: {
         success: true,
@@ -48,7 +48,7 @@ describe('POST /api/referrals/track', () => {
       },
     });
 
-    const response = await POST(request as any);
+    const response = await POST(request);
     expect(response.status).toBe(200);
     const data = await response.json();
     expect(data.success).toBe(true);

@@ -1,5 +1,7 @@
 import { registerAs } from '@nestjs/config';
 
+import { resolveApiVersion } from '../src/api-prefix';
+
 // Registers a namespaced "appConfig" configuration factory with NestJS's
 // ConfigModule. Once registered, this config can be injected elsewhere via
 // ConfigService.get('appConfig') or @Inject(appConfig.KEY).
@@ -22,9 +24,10 @@ export default registerAs('appConfig', () => {
     return {
         environment,
 
-        // API version string, expected to be supplied via env var
-        // (e.g. used in response headers or route prefixes).
-        apiVersion: process.env.API_VERSION,
+        // Version segment of the global route prefix (env `API_VERSION`).
+        // Resolved through the same helper as `src/api-prefix.ts`, so an unset
+        // or blank value yields `v1` here too instead of `undefined`.
+        apiVersion: resolveApiVersion(process.env.API_VERSION),
 
         // Express `trust proxy` setting (see src/trust-proxy.ts). Off by
         // default: enable it only when a reverse proxy fronts the API.
@@ -58,16 +61,13 @@ export default registerAs('appConfig', () => {
         // disabled by default outside development/test. To opt back in on a
         // non-local environment, set SWAGGER_ENABLED=true explicitly.
         swagger: {
-            enabled:
-                environment === 'production' ||
-                environment === 'staging' ||
-                environment === 'test'
-                    // In production/staging/test, Swagger stays off unless
-                    // explicitly turned on via env var.
-                    ? process.env.SWAGGER_ENABLED === 'true'
-                    // In any other environment (e.g. local development),
-                    // Swagger is enabled by default.
-                    : true,
+            // In production/staging/test, Swagger stays off unless explicitly
+            // turned on via env var (compared case-insensitively, matching the
+            // Joi boolean in `src/config/config.validation.ts`). In any other
+            // environment (e.g. local development) it is on by default.
+            enabled: swaggerDisabledByDefault
+                ? process.env.SWAGGER_ENABLED?.trim().toLowerCase() === 'true'
+                : true,
         },
     };
 });

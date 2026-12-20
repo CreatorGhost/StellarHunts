@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { apiClient, apiUrl } from "@/lib/api";
+import { apiClient } from "@/lib/api";
 
 /**
  * Hook for managing referral data through the shared backend API client.
