@@ -53,6 +53,48 @@ export const validationOptions = {
 const contractId = Joi.string().trim().min(1);
 
 /**
+ * `FRONTEND_URL` is the single allowed CORS origin (`config/app.config.ts`
+ * passes it straight to `enableCors({ origin })`).
+ *
+ * Browsers send only `scheme://host[:port]` in the `Origin` header, so a value
+ * with a path, trailing slash, query, fragment, or embedded credentials would
+ * never match and would silently break CORS for the frontend. `Joi.string().uri()`
+ * alone also accepts non-HTTP schemes such as `ftp:`; only `http` and `https`
+ * are useful here.
+ */
+const corsOrigin = Joi.string()
+  .uri({ scheme: ['http', 'https'] })
+  .custom((value: string, helpers: Joi.CustomHelpers) => {
+    if (value.endsWith('/')) {
+      return helpers.error('any.invalid');
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(value);
+    } catch {
+      return helpers.error('string.uri');
+    }
+
+    if (
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash ||
+      parsed.pathname !== '/'
+    ) {
+      return helpers.error('any.invalid');
+    }
+
+    return value;
+  }, 'CORS origin')
+  .messages({
+    'any.invalid':
+      '{{#label}} must be an http(s) origin of the form scheme://host[:port] with no path, query, fragment, or credentials',
+  })
+  .default('http://localhost:3000');
+
+/**
  * Configuration required only when `STELLAR_MODE=live`.
  *
  * Rationale for enforcing this in the schema rather than leaving it to the
@@ -117,20 +159,23 @@ export const validationSchema = Joi.object({
     .valid('development', 'test', 'staging', 'production')
     .default('development'),
   PORT: Joi.number().port().default(3001),
-  FRONTEND_URL: Joi.string().uri().default('http://localhost:3000'),
-  // Version segment of the global route prefix (`api/<version>`), read by
-  // `config/app.config.ts` and `src/api-prefix.ts`. A fully qualified
-  // `api/v1` is also accepted (see `buildApiPrefix`). The default must equal
-  // `DEFAULT_API_VERSION`; the spec asserts it.
+  // CORS origin allow-list entry (see `corsOrigin` above).
+  FRONTEND_URL: corsOrigin,
+  // API version segment for the global route prefix (see `src/api-prefix.ts`).
+  // Accepts a bare version (`v1`) or the full prefix (`api/v1`). A blank value
+  // is accepted because `resolveApiVersion()` already treats it as unset and
+  // falls back to `DEFAULT_API_VERSION` (`v1`).
   API_VERSION: Joi.string()
     .trim()
-    .pattern(/^(api\/)?[A-Za-z0-9._-]+$/)
+    .allow('')
+    .pattern(/^(?:api\/)?v\d+$/)
     .default('v1'),
-  // Mounts Swagger UI at `/docs` outside development. Ignored in development,
-  // where the docs are always on (see `config/app.config.ts`).
-  SWAGGER_ENABLED: Joi.boolean().default(false),
-  // Fraction of requests the request-trace interceptor logs (0 to 1).
-  LOG_SAMPLE_RATE: Joi.number().min(0).max(1).default(1),
+  // Swagger /docs opt-in for production/staging/test (see config/app.config.ts).
+  // `app.config.ts` compares the raw env value against the literal string
+  // 'true', so only those exact lowercase spellings are accepted here.
+  // `Joi.boolean()` would also accept `TRUE`, which the config factory treats
+  // as false and would silently keep /docs off.
+  SWAGGER_ENABLED: Joi.string().valid('true', 'false').default('false'),
 
   // ── Auth ─────────────────────────────────────────────────────────────
   JWT_SECRET: Joi.string().required(),

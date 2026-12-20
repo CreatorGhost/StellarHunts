@@ -110,9 +110,9 @@ API_VERSION=v1
 |--------------------|----------|--------------------------|------------------------------|----------------------------------------------------------------|
 | `PORT`             | No       | `3001` (this repo's convention) | runtime / shell flag     | TCP port the HTTP server binds to. The sample `.env` above sets it to 3001. |
 | `NODE_ENV`         | No       | `development`            | `backend/src/main.ts`        | Toggle between dev / test / prod behaviour.                     |
-| `FRONTEND_URL`     | Yes (prod) | `http://localhost:3000` (dev/test only) | `config/app.config.ts` | Origin allowed by CORS. Required explicitly in production; wildcard origins are rejected. |
-| `TRUST_PROXY`      | No       | `false`                  | `config/app.config.ts`       | Express `trust proxy` setting (`false`, `true`, hop count, or proxy list). Set when behind a reverse proxy. |
-| `API_VERSION`      | No       | _unset_                  | `config/app.config.ts`       | API versioning prefix used by the NestJS setup.                |
+| `FRONTEND_URL`     | No       | `http://localhost:3000`  | `config/app.config.ts`       | CORS origin (`origin` field). Must be an `http(s)` origin (`scheme://host[:port]`) with no path, trailing slash, query, fragment, or credentials (validated in `config/config.validation.ts`, #1180). |
+| `API_VERSION`      | No       | `v1`                     | `config/app.config.ts`       | API versioning prefix used by the NestJS setup. Accepts `vN` or `api/vN`; blank falls back to `v1` (#1180). |
+| `SWAGGER_ENABLED`  | No       | `false`                  | `config/app.config.ts`       | Exposes Swagger UI and `/docs-json` in production/staging/test when exactly `true`; development serves `/docs` by default (#1180). |
 | `DATABASE_HOST`    | Yes (DB) | `localhost`              | `config/database.config.ts`  | PostgreSQL host.                                               |
 | `DATABASE_PORT`    | No       | `5432`                   | `config/database.config.ts`  | PostgreSQL TCP port.                                           |
 | `DATABASE_USER`    | Yes (DB) | _unset_                  | `config/database.config.ts`  | PostgreSQL username.                                           |
@@ -367,42 +367,12 @@ npm run format
 
 ## CORS Configuration
 
-The backend accepts requests from `FRONTEND_URL` with credentials enabled.
-In development and test, `FRONTEND_URL` defaults to `http://localhost:3000`.
-In production, `FRONTEND_URL` is required and must be an explicit browser
-origin (for example `https://app.example.com`).
-
-Startup validation (`src/common/config/cors-config.ts`) rejects unsafe
-combinations before the server accepts traffic:
-
-- Credentials cannot be enabled when the origin is `*`.
-- `*` is never accepted outside development/test.
-- Missing origins outside development/test fail startup.
-
-## Request Body Limits
-
-JSON and urlencoded request bodies are limited to **1mb** each (configured in
-`src/request-limits.ts`). Payloads above the limit are rejected with HTTP
-`413 Payload Too Large`. Update the constants there and in this document if a
-larger payload is required.
-
-## Reverse Proxy Deployment
-
-Set `TRUST_PROXY` when the backend runs behind a reverse proxy (nginx, Caddy,
-AWS ALB, and similar). Express uses this setting to decide whether
-`X-Forwarded-For` is trusted when it resolves `request.ip`, which rate limiting
-and audit logging use.
-
-- Default: `false` — do not trust forwarding headers. Use this when the API
-  is exposed directly.
-- Single proxy: set a hop count, e.g. `TRUST_PROXY=1`, or the proxy address /
-  keyword, e.g. `TRUST_PROXY=loopback`.
-- Multiple proxies: set a comma-separated list, e.g.
-  `TRUST_PROXY=loopback,10.0.0.0/8`.
-
-Do not set `TRUST_PROXY=true` unless every direct peer is a trusted proxy.
-When trust proxy is off, the rate limiter ignores client-supplied
-`X-Forwarded-For` headers and keys requests by the socket address.
+The backend is configured to accept requests from
+`http://localhost:3000` (frontend dev server) with credentials enabled.
+For production, update `FRONTEND_URL` in your environment configuration.
+It must be a bare `http(s)` origin (`scheme://host[:port]`); values with a
+path, trailing slash, query, fragment, or credentials fail startup validation
+(#1180).
 
 ## Modules
 
@@ -450,7 +420,9 @@ to inspect and send example requests. The raw OpenAPI document is available at
 `/docs-json`, and the checked-in reference is generated with `npm run openapi:generate`.
 
 Swagger is disabled by default in production, staging, and test environments.
-Set `SWAGGER_ENABLED=true` to expose it there. For example, once enabled:
+Set `SWAGGER_ENABLED=true` (exactly `true` or `false`; other values are rejected
+at startup by the config schema, #1180) to expose it there. For example, once
+enabled:
 
 ```sh
 curl http://localhost:3001/docs-json
