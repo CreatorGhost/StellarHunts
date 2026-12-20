@@ -74,10 +74,15 @@ export class RateLimitGuard implements CanActivate {
   }
 
   private getClientIp(request: any): string {
-    const forwarded = request.headers?.['x-forwarded-for'];
-    if (typeof forwarded === 'string' && forwarded.length > 0) {
-      return forwarded.split(',')[0].trim();
-    }
-    return request.ip || request.connection?.remoteAddress || 'unknown';
+    // Express resolves `request.ip` from X-Forwarded-For only when the
+    // configured `trust proxy` setting allows it (see src/trust-proxy.ts).
+    // Reading the raw header here would let clients spoof their rate-limit
+    // key when the app is not behind a trusted proxy (issue #1120).
+    return (
+      request.ip ||
+      request.socket?.remoteAddress ||
+      request.connection?.remoteAddress ||
+      'unknown'
+    );
   }
 }

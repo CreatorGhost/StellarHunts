@@ -423,6 +423,49 @@ describe('Config validation schema', () => {
       expect(error.details.some((d) => d.path.includes('FRONTEND_URL'))).toBe(true);
     });
 
+    it('requires an explicit FRONTEND_URL in production', () => {
+      const env: Record<string, string> = {
+        ...baseEnv(),
+        NODE_ENV: 'production',
+      };
+      delete env.FRONTEND_URL;
+
+      const { error } = validationSchema.validate(env, validationOptions);
+
+      expect(error).toBeDefined();
+      expect(error.details.some((d) => d.path.includes('FRONTEND_URL'))).toBe(true);
+    });
+
+    it('accepts an explicit FRONTEND_URL in production', () => {
+      const { error } = validationSchema.validate(
+        {
+          ...baseEnv(),
+          NODE_ENV: 'production',
+          FRONTEND_URL: 'https://app.example.com',
+        },
+        validationOptions,
+      );
+
+      expect(error).toBeUndefined();
+    });
+
+    it('defaults TRUST_PROXY to false and accepts a proxy setting', () => {
+      const { error, value } = validationSchema.validate(
+        baseEnv(),
+        validationOptions,
+      );
+
+      expect(error).toBeUndefined();
+      expect(value.TRUST_PROXY).toBe('false');
+
+      const configured = validationSchema.validate(
+        { ...baseEnv(), TRUST_PROXY: 'loopback' },
+        validationOptions,
+      );
+      expect(configured.error).toBeUndefined();
+      expect(configured.value.TRUST_PROXY).toBe('loopback');
+    });
+
     it('rejects a non-boolean DATABASE_SYNC', () => {
       // `config/database.config.ts` does `=== 'true'`, so a typo silently
       // disables synchronisation. The schema should reject it outright.

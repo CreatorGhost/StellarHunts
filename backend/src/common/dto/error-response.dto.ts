@@ -33,4 +33,11 @@ export class ErrorResponseDto {
     example: 'Puzzle not found',
   })
   message: string | string[];
+
+  @ApiProperty({
+    description:
+      'Unique trace ID for correlating the error with server logs (matches the X-Trace-Id response header).',
+    example: '3b9a4f2c-1234-4abc-9def-0123456789ab',
+  })
+  traceId: string;
 }

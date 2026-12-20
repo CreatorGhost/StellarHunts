@@ -114,7 +114,18 @@ export const validationSchema = Joi.object({
     .valid('development', 'test', 'production')
     .default('development'),
   PORT: Joi.number().port().default(3001),
-  FRONTEND_URL: Joi.string().uri().default('http://localhost:3000'),
+  // CORS origin. Local development and tests may rely on the localhost
+  // default; production must set the deployed frontend origin explicitly
+  // (issue #1117). `*` is never a valid URL and is rejected by `.uri()`.
+  FRONTEND_URL: Joi.when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string().uri().required(),
+    otherwise: Joi.string().uri().default('http://localhost:3000'),
+  }),
+  // Express `trust proxy` setting (see src/trust-proxy.ts). Off by default;
+  // set to the number of proxy hops or a comma-separated address/subnet list
+  // when a reverse proxy fronts the API (issue #1120).
+  TRUST_PROXY: Joi.string().trim().allow('').default('false'),
 
   // ── Auth ─────────────────────────────────────────────────────────────
   JWT_SECRET: Joi.string().required(),
