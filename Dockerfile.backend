@@ -64,8 +64,14 @@ USER nestjs
 # Default port — override with PORT env var or via docker-compose.
 EXPOSE 3001
 
-# Health check: poll API readiness, including PostgreSQL and Redis, every 30 s.
+# Health check: poll API readiness every 30 s. `/readyz` is served outside the
+# `api/<version>` global prefix (see DOCS_ROUTE_EXCLUSIONS in src/api-prefix.ts).
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-  CMD wget -qO- http://localhost:3001/api/health/ready || exit 1
+  CMD wget -qO- http://localhost:3001/readyz || exit 1
 
-CMD ["node", "dist/main"]
+# `config/` and `scripts/` live beside `src/`, so tsc emits the entry point at
+# dist/src/main.js (not dist/main.js). This must match `start:prod` in
+# backend/package.json and `entryFile` in backend/nest-cli.json; the spec
+# src/start-paths.spec.ts fails the build if the three drift apart.
+# `node` is PID 1 (no npm wrapper) so SIGTERM reaches Nest's shutdown hooks.
+CMD ["node", "dist/src/main"]

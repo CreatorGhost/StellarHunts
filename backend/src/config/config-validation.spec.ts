@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import * as Joi from 'joi';
 
+import { DEFAULT_API_VERSION } from '../api-prefix';
 import {
   STELLAR_MODE_DEFAULT,
   validationOptions,
@@ -473,6 +474,8 @@ describe('Config validation schema', () => {
       //   this template targets `mock`, so blank is the local default.
       // - `REDIS_PASSWORD`: Redis is optional and an empty password is a
       //   valid "no auth" configuration.
+      // - `STELLAR_CUSTODIAN_SECRET_KEY`: a secret, and only used in `live`
+      //   mode, which this template does not target.
       //
       // Any new blank therefore has to be added here with its reason, rather
       // than appearing in the template unnoticed.
@@ -481,9 +484,21 @@ describe('Config validation schema', () => {
         'JWT_SECRET',
         'REDIS_PASSWORD',
         'SOROBAN_NFT_CONTRACT_ID',
+        'STELLAR_CUSTODIAN_SECRET_KEY',
         'STELLAR_HUNTS_CONTRACT_ID',
         'STELLAR_HUNTS_NFT_CONTRACT_ID',
       ]);
+    });
+
+    it('documents every key the schema models', () => {
+      // The reverse of "declares no key that the schema does not model".
+      // Without it, a variable could be added to the schema (or read by
+      // config/app.config.ts) and never appear in the template, which is how
+      // API_VERSION and SWAGGER_ENABLED went undocumented.
+      const documented = Object.keys(readEnvExample());
+      const undocumented = schemaKeys().filter((key) => !documented.includes(key));
+
+      expect(undocumented).toEqual([]);
     });
 
     it('validates every documented value', () => {
@@ -534,6 +549,77 @@ describe('Config validation schema', () => {
 
       const { error } = validationSchema.validate(live, validationOptions);
       expect(error).toBeUndefined();
+    });
+  });
+
+  describe('runtime code reads no environment variable the schema omits', () => {
+    /**
+     * Variables read by application code that are deliberately outside the
+     * startup contract, each with its reason.
+     */
+    const EXEMPT: Record<string, string> = {
+      // Legacy alias of STELLAR_CUSTODIAN_SECRET_KEY, kept for old deployments.
+      STELLAR_SECRET_KEY: 'legacy alias',
+      // Read only by the seed script (`npm run db:seed`), never at boot.
+      SEED_DEMO_PASSWORD: 'seed script only',
+      SEED_ALLOW_PRODUCTION: 'seed script only',
+    };
+
+    const BACKEND_ROOT = join(__dirname, '..', '..');
+
+    const readEnvVarsUnder = (dir: string): Set<string> => {
+      const found = new Set<string>();
+      const walk = (current: string) => {
+        for (const name of readdirSync(current)) {
+          const full = join(current, name);
+          if (statSync(full).isDirectory()) {
+            walk(full);
+          } else if (full.endsWith('.ts') && !full.endsWith('.spec.ts')) {
+            const source = readFileSync(full, 'utf8');
+            for (const match of source.matchAll(
+              /process\.env(?:\.([A-Z][A-Z0-9_]*)|\[['"]([A-Z][A-Z0-9_]*)['"]\])/g,
+            )) {
+              found.add(match[1] ?? match[2]);
+            }
+          }
+        }
+      };
+      walk(dir);
+      return found;
+    };
+
+    it('models every variable read under config/ and src/', () => {
+      const read = new Set([
+        ...readEnvVarsUnder(join(BACKEND_ROOT, 'config')),
+        ...readEnvVarsUnder(join(BACKEND_ROOT, 'src')),
+      ]);
+      const missing = [...read]
+        .filter((key) => !schemaKeys().includes(key) && !(key in EXEMPT))
+        .sort();
+
+      expect(missing).toEqual([]);
+    });
+
+    it('defaults API_VERSION to the same value as src/api-prefix.ts', () => {
+      const { value } = validationSchema.validate(baseEnv(), validationOptions);
+      expect(value.API_VERSION).toBe(DEFAULT_API_VERSION);
+    });
+
+    it('accepts a bare or fully qualified API_VERSION and rejects a path', () => {
+      const check = (API_VERSION: string) =>
+        validationSchema.validate({ ...baseEnv(), API_VERSION }, validationOptions).error;
+
+      expect(check('v2')).toBeUndefined();
+      expect(check('api/v2')).toBeUndefined();
+      expect(check('v1/extra')).toBeDefined();
+    });
+
+    it('rejects a SWAGGER_ENABLED value that is not a boolean', () => {
+      const { error } = validationSchema.validate(
+        { ...baseEnv(), SWAGGER_ENABLED: 'yes' },
+        validationOptions,
+      );
+      expect(error).toBeDefined();
     });
   });
 });
