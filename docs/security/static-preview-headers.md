@@ -4,6 +4,8 @@ Next.js custom HTTP response headers defined via `headers()` in [`frontend/next.
 
 To prevent preview or static deployments from silently losing security headers (issue #1150), StellarHunts enforces a deploy-time guard and generates hosting-level header artifacts automatically.
 
+> **Inline scripts:** the policy below keeps `script-src 'self'`. Do not add inline `<script>` blocks to pages or layouts — see [`csp-inline-scripts.md`](./csp-inline-scripts.md) for the theme bootstrap change and the supported alternatives (issue #1151).
+
 ---
 
 ## Deploy-Time Enforcement
