@@ -22,10 +22,18 @@ fi
 echo "Building and starting the full stack; waiting for Compose health checks..."
 docker compose up --build --detach --wait --wait-timeout 180
 
+# Probe the unprefixed root aliases served by HealthController; see
+# docs/health-and-readiness.md. `/api/health/*` does not exist (the versioned
+# aliases live under `/api/<version>/health/*`).
+echo "Checking API liveness..."
+curl --fail --silent --show-error --output /dev/null \
+  --retry 5 --retry-connrefused --retry-delay 2 --max-time 10 \
+  http://localhost:3001/healthz
+
 echo "Checking API readiness..."
 curl --fail --silent --show-error --output /dev/null \
   --retry 5 --retry-connrefused --retry-delay 2 --max-time 10 \
-  http://localhost:3001/api/health/ready
+  http://localhost:3001/readyz
 
 echo "Checking frontend..."
 curl --fail --silent --show-error --output /dev/null \

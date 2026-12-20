@@ -175,6 +175,12 @@ Deployment probes are available without the versioned API prefix (see [`docs/hea
 | `GET /healthz` | Liveness; confirms the process is accepting requests without depending on external services (`GET /api/v1/health/live` alias). |
 | `GET /readyz` | Readiness; returns `503` if PostgreSQL (`1500ms`), Redis (`1500ms`, `PONG` required even when `REDIS_*` env vars are omitted), or Stellar RPC (`2000ms`, required whenever `STELLAR_MODE=live`) is unavailable (`GET /api/v1/health/ready` alias). |
 
+Point Kubernetes `livenessProbe`/`startupProbe` at `/healthz` and
+`readinessProbe` / load-balancer health checks at `/readyz`; the Docker image
+`HEALTHCHECK` and the Compose `healthcheck` use `/readyz`. There is no
+`/health` route. Copy-paste probe settings are in
+[`docs/health-and-readiness.md` § 5](../docs/health-and-readiness.md#5-container-and-orchestrator-probe-configuration).
+
 The existing versioned endpoints `/api/v1/health/live` and
 `/api/v1/health/ready` remain available. In mock Stellar mode (`STELLAR_MODE=mock`), `stellar-rpc` is omitted from readiness checks; in `live` mode (the fail-closed schema default), `SOROBAN_RPC_URL` is probed and any network error, timeout, or HTTP `5xx` fails readiness with `503` (non-`5xx` HTTP responses such as `200`/`404`/`405` are treated as healthy reachability). The backend e2e workflow builds and starts the
 production server and requires both root-level probes to pass before running
