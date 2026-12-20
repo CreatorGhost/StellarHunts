@@ -27,7 +27,7 @@ Both unprefixed root probe aliases (for Kubernetes / Docker / ALB) and versioned
 | `redis` | `RedisHealthIndicator.pingCheck` | **Always** | `1500 ms` | Shared `ioredis` client (`CacheModule`) responds with exact `PONG` within timeout. | Redis unreachable (`localhost:6379` default if `REDIS_URL`/`REDIS_HOST` unset), `NOAUTH` / `WRONGPASS`, non-`PONG` reply, or ping > `1500 ms`. |
 | `stellar-rpc` | `StellarRpcHealthIndicator.pingCheck` | **Conditional**: `STELLAR_MODE !== 'mock'` (i.e. `live` mode) | `2000 ms` | HTTP `GET` to `SOROBAN_RPC_URL` completes with status `< 500` (2xx/3xx/4xx all prove endpoint reachability, as JSON-RPC endpoints commonly return `404`/`405` on bare `GET`). | Network error, DNS/TLS failure, timeout > `2000 ms`, HTTP `5xx` from upstream RPC node, or missing `SOROBAN_RPC_URL` in live mode. |
 
-> **Important note on Redis**: Although `CacheService` allows the NestJS process to boot when `REDIS_URL` / `REDIS_HOST` are omitted (falling back to `localhost:6379` with degraded caching), **readiness still requires a live Redis `PONG`**. A deployment without a reachable Redis instance will pass `/healthz` (`200`) but fail `/readyz` (`503`).
+> **Important note on Redis**: Although `CacheService` allows the NestJS process to boot when `REDIS_URL` / `REDIS_HOST` are omitted (falling back to `localhost:6379` with degraded caching), **readiness still requires a live Redis `PONG`**. A deployment without a reachable Redis instance will pass `/healthz` (`200`) but fail `/readyz` (`503`). See [`redis-dev-setup.md`](redis-dev-setup.md) for the no-Redis vs Redis-enabled development matrix and Compose commands.
 
 ---
 

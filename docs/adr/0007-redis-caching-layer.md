@@ -4,6 +4,13 @@
 **Status:** Accepted
 **Deciders:** StellarHunts backend team
 
+> **Implementation note (current code):** Redis currently backs response
+> caching (`CacheService`: user profiles and streak leaderboard) and the
+> `/readyz` Redis ping. HTTP/WebSocket rate limiters are still in-process, and
+> Socket.IO does not yet use a Redis adapter. For the current no-Redis vs
+> Redis-enabled development matrix and Compose commands, see
+> [`docs/redis-dev-setup.md`](../redis-dev-setup.md).
+
 ---
 
 ## Context

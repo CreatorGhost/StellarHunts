@@ -53,7 +53,7 @@ src/
 - **Node.js 18+** (matches the engines expected by `backend/`)
 - **npm** (or yarn / pnpm) — examples below use `npm`
 - **PostgreSQL 13+** — required for the primary data store
-- **Redis (optional)** — recommended for caching and rate limiting
+- **Redis (optional)** — required for response caching and `/readyz` readiness; the backend still boots without it. See [Local development with and without Redis](../docs/redis-dev-setup.md).
 
 ### Install
 
@@ -239,6 +239,37 @@ user, puzzle, reward, category, content, and progress records. The suite needs
 the same services as the rest of the e2e run (`DATABASE_*` with
 `DATABASE_SYNC=true`, plus Redis); CI provides them and uploads the coverage
 report as the `backend-e2e-coverage` artifact.
+
+### Local development: with and without Redis
+
+Redis is optional for starting the backend and using PostgreSQL-backed
+endpoints, but it is required for response caching (user profiles and streak
+leaderboard) and for `GET /readyz`. HTTP/WebSocket rate limiters are in-process
+and puzzle submission limits use PostgreSQL, so neither needs Redis today.
+
+| Capability | No Redis reachable | Redis enabled |
+| --- | --- | --- |
+| Backend boots / core REST API | Yes | Yes |
+| `GET /healthz` / `GET /readyz` | `200` / `503` (`redis` down) | `200` / `200` |
+| Profile + leaderboard reads | PostgreSQL every request (cache bypassed) | Redis cache with invalidation on writes |
+| HTTP/WebSocket rate limiting | In-memory per process | In-memory per process (same) |
+| Full `docker compose up` stack | Backend health check fails; frontend does not start | All services healthy |
+
+```bash
+# From the repository root — full stack with Redis
+docker compose up --build
+
+# From the repository root — infrastructure only, then run the backend natively
+docker compose up -d postgres redis
+cd backend && REDIS_URL=redis://:redislocal@localhost:6379 npm run start:dev
+
+# From the repository root — no Redis (only PostgreSQL); backend still boots
+docker compose up -d postgres
+cd backend && REDIS_URL= npm run start:dev   # /healthz is 200; /readyz is 503
+```
+
+See [`docs/redis-dev-setup.md`](../docs/redis-dev-setup.md) for the full dev
+matrix, capability table, Compose toggle commands, and env var notes.
 
 ### Run Modes
 
