@@ -1,6 +1,6 @@
 import { ExecutionContext, HttpException, HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { RateLimitGuard, RATE_LIMIT_KEY } from './rate-limit.guard';
+import { RateLimitGuard } from './rate-limit.guard';
 import { RateLimiterService } from './rate-limiter.service';
 
 function buildContext(overrides: {
@@ -112,7 +112,7 @@ describe('RateLimitGuard', () => {
     );
   });
 
-  it('keys by client IP for anonymous traffic, honoring x-forwarded-for', () => {
+  it('keys by request.ip for anonymous traffic', () => {
     const config = { ttl: 60, limit: 5 };
     jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(config);
 
@@ -126,8 +126,31 @@ describe('RateLimitGuard', () => {
 
     guard.canActivate(context);
 
+    // Express sets request.ip from X-Forwarded-For only when `trust proxy`
+    // allows it; the raw header must not override the resolved client IP.
     expect(checkSpy).toHaveBeenCalledWith(
-      'rate:ip:198.51.100.7:handler',
+      'rate:ip:203.0.113.9:handler',
+      60,
+      5,
+    );
+  });
+
+  it('falls back to the socket address when request.ip is absent', () => {
+    const config = { ttl: 60, limit: 5 };
+    jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(config);
+
+    const checkSpy = jest.spyOn(service, 'check');
+    const context = buildContext({
+      request: {
+        headers: { 'x-forwarded-for': '198.51.100.7' },
+        socket: { remoteAddress: '10.0.0.4' },
+      },
+    });
+
+    guard.canActivate(context);
+
+    expect(checkSpy).toHaveBeenCalledWith(
+      'rate:ip:10.0.0.4:handler',
       60,
       5,
     );

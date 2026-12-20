@@ -154,6 +154,15 @@ deploying to production, review the following:
 - **HTTPS**: Terminate TLS at a reverse proxy (nginx, Caddy, AWS ALB) in
   front of both the backend (3001) and frontend (3000).  The frontend HSTS
   header requires HTTPS to be effective.
+- **Reverse proxy IPs**: Set `TRUST_PROXY` to the proxy hop count or trusted
+  proxy address list (e.g. `TRUST_PROXY=1` or `TRUST_PROXY=loopback`) so
+  rate limiting uses the real client IP from `X-Forwarded-For`. Leave it
+  `false` when the backend is exposed directly.
+- **CORS origin**: Set `FRONTEND_URL` to the deployed frontend origin. It is
+  required in production; wildcard (`*`) origins and wildcard with
+  credentials are rejected at startup.
+- **Payload limits**: JSON and urlencoded request bodies are limited to 1mb;
+  larger requests receive HTTP 413.
 - **Image tags**: Pin image tags in production (e.g., `postgres:15.6-alpine`)
   instead of minor-version floating tags.
 

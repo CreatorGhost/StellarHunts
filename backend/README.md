@@ -110,7 +110,8 @@ API_VERSION=v1
 |--------------------|----------|--------------------------|------------------------------|----------------------------------------------------------------|
 | `PORT`             | No       | `3001` (this repo's convention) | runtime / shell flag     | TCP port the HTTP server binds to. The sample `.env` above sets it to 3001. |
 | `NODE_ENV`         | No       | `development`            | `backend/src/main.ts`        | Toggle between dev / test / prod behaviour.                     |
-| `FRONTEND_URL`     | No       | `http://localhost:3000`  | `config/app.config.ts`       | Origin allowed by CORS (`origin` field).                       |
+| `FRONTEND_URL`     | Yes (prod) | `http://localhost:3000` (dev/test only) | `config/app.config.ts` | Origin allowed by CORS. Required explicitly in production; wildcard origins are rejected. |
+| `TRUST_PROXY`      | No       | `false`                  | `config/app.config.ts`       | Express `trust proxy` setting (`false`, `true`, hop count, or proxy list). Set when behind a reverse proxy. |
 | `API_VERSION`      | No       | _unset_                  | `config/app.config.ts`       | API versioning prefix used by the NestJS setup.                |
 | `DATABASE_HOST`    | Yes (DB) | `localhost`              | `config/database.config.ts`  | PostgreSQL host.                                               |
 | `DATABASE_PORT`    | No       | `5432`                   | `config/database.config.ts`  | PostgreSQL TCP port.                                           |
@@ -258,7 +259,10 @@ trade-off between overhead and observability:
 The defaults wired up in `config/` are sensible for local development,
 but you should always override them in production:
 
-- `FRONTEND_URL` must point at your deployed frontend (CORS origin).
+- `FRONTEND_URL` must point at your deployed frontend (CORS origin). It is
+  required in production and startup fails if it is missing or set to `*`.
+- `TRUST_PROXY` must be configured when the API runs behind a reverse proxy
+  so rate limiting sees the real client IP. Leave it `false` otherwise.
 - `JWT_SECRET` must be set to a long, random string in production.
 - `DATABASE_SYNC` should be `false` outside of development — use
   TypeORM migrations for schema management instead.
@@ -332,9 +336,42 @@ npm run format
 
 ## CORS Configuration
 
-The backend is configured to accept requests from
-`http://localhost:3000` (frontend dev server) with credentials enabled.
-For production, update `FRONTEND_URL` in your environment configuration.
+The backend accepts requests from `FRONTEND_URL` with credentials enabled.
+In development and test, `FRONTEND_URL` defaults to `http://localhost:3000`.
+In production, `FRONTEND_URL` is required and must be an explicit browser
+origin (for example `https://app.example.com`).
+
+Startup validation (`src/common/config/cors-config.ts`) rejects unsafe
+combinations before the server accepts traffic:
+
+- Credentials cannot be enabled when the origin is `*`.
+- `*` is never accepted outside development/test.
+- Missing origins outside development/test fail startup.
+
+## Request Body Limits
+
+JSON and urlencoded request bodies are limited to **1mb** each (configured in
+`src/request-limits.ts`). Payloads above the limit are rejected with HTTP
+`413 Payload Too Large`. Update the constants there and in this document if a
+larger payload is required.
+
+## Reverse Proxy Deployment
+
+Set `TRUST_PROXY` when the backend runs behind a reverse proxy (nginx, Caddy,
+AWS ALB, and similar). Express uses this setting to decide whether
+`X-Forwarded-For` is trusted when it resolves `request.ip`, which rate limiting
+and audit logging use.
+
+- Default: `false` — do not trust forwarding headers. Use this when the API
+  is exposed directly.
+- Single proxy: set a hop count, e.g. `TRUST_PROXY=1`, or the proxy address /
+  keyword, e.g. `TRUST_PROXY=loopback`.
+- Multiple proxies: set a comma-separated list, e.g.
+  `TRUST_PROXY=loopback,10.0.0.0/8`.
+
+Do not set `TRUST_PROXY=true` unless every direct peer is a trusted proxy.
+When trust proxy is off, the rate limiter ignores client-supplied
+`X-Forwarded-For` headers and keys requests by the socket address.
 
 ## Modules
 
