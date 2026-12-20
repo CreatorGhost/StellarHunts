@@ -102,8 +102,16 @@ soroban contract invoke \
 
 ### Phase 4: Data & Schema Verification
 1. Ensure persistent storage keys remain intact and readable.
-2. Verify contract view functions (e.g. `get_question(1)`, `get_question_per_level()`).
-3. If schema migrations were applied during the faulty version, execute compensating data migrations or check `storage-versioning.md` guidelines.
+2. Verify contract view functions (e.g. `get_question(1)`, `get_question_per_level()`, `get_schema_version()`).
+3. If schema migrations were applied during the faulty version, execute compensating data migrations or check [`storage-versioning.md`](storage-versioning.md).
+
+> **Rollback limit:** a WASM rollback restores code only, not storage. Rolling
+> back below game schema v2 after V2 player records were written can make
+> lazily-migrated players appear uninitialized. `migrate_schema` is
+> forward-only and has no downgrade path. See the **Rollback limits** section
+> of [`storage-versioning.md`](storage-versioning.md) before rolling back
+> across a schema version change; prefer fixing forward or restoring a
+> pre-migration ledger snapshot.
 
 ### Phase 5: Re-enable Mutations
 Once verified, unpause the contract:
