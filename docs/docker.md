@@ -50,6 +50,20 @@ redis    ─┘
 Each service uses Docker health checks so a dependent service only starts
 once its dependency is ready.
 
+### Redis dependency and no-Redis development
+
+Redis is optional for booting the API and serving PostgreSQL-backed endpoints,
+but the Compose backend health check calls `/api/v1/health/ready`, which
+requires a Redis `PONG`. If Redis is stopped, the backend becomes unhealthy and
+the frontend does not start. Cache-backed reads (user profiles, streak
+leaderboard) fall back to PostgreSQL when Redis is unreachable; HTTP/WebSocket
+rate limiting is in-process and puzzle submission limits use PostgreSQL.
+
+`docker compose up -d postgres redis` starts Redis for a native backend, and
+`docker compose stop redis` tests the no-Redis degraded mode. See
+[`redis-dev-setup.md`](redis-dev-setup.md) for the full no-Redis vs
+Redis-enabled capability matrix and all Compose commands.
+
 ## Configuration
 
 Docker Compose reads variables from a `.env` file in the repository root.
