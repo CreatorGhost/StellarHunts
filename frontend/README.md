@@ -28,6 +28,54 @@ The frontend for StellarHunts, a gamified blockchain application built on **Stel
 - **Responsive design** — Fully responsive layout with glassmorphism UI and animated backgrounds
 - **Puzzle roadmap** — Timeline-based progression view showing unlocked and upcoming challenges
 
+## API Client
+
+All browser-to-backend requests go through the shared client in [`lib/api.js`](lib/api.js).
+
+```js
+import { apiClient, apiUrl, ApiError } from "@/lib/api";
+
+const response = await apiClient.get("/rewards");       // → GET /api/v1/rewards
+const url = apiUrl("/auth/login");                      // full backend URL
+```
+
+- **One base URL.** `lib/api.js` reads `NEXT_PUBLIC_API_URL` (origin only, default
+  `http://localhost:3001`) and appends `/api/v1`. Do not build backend URLs or
+  call `axios`/`fetch` directly in components, hooks, services, or stores.
+- **Interceptors and defaults.** The client uses a dedicated axios instance
+  with a request interceptor (JSON `Accept`, credentials on by default) and a
+  response interceptor that converts every failure into a typed `ApiError`.
+- **Typed errors.** `ApiError` exposes `message`, `status`, `code`, `data`, and
+  `cause`. Network errors have no `status`.
+- **Retries.** Safe retries happen automatically for network errors, `408`,
+  `425`, `429`, and `5xx` responses (2 retries by default).
+- **Server route handlers** under `app/api/` also use `apiClient`/`apiUrl` so
+  the proxy routes cannot drift from the browser client.
+
+## Environment Variables
+
+Copy the values you need into `frontend/.env.local` (ignored by git). Every
+variable prefixed with `NEXT_PUBLIC_` is embedded in the browser bundle — never
+put secrets there.
+
+| Variable | Required | Default | Purpose |
+| ---------- | ---------- | --------- | --------- |
+| `NEXT_PUBLIC_API_URL` | No | `http://localhost:3001` | Backend origin used by `lib/api.js`. Use the origin only (no `/api/v1`). |
+| `NEXT_PUBLIC_USE_MOCKS` | No | unset | Set to `true` to enable the mock puzzle-review dataset in `services/puzzleReviewService.js`. |
+| `NEXT_PUBLIC_WC_PROJECT_ID` | For WalletConnect | unset | WalletConnect Cloud project id; QR pairing stays hidden when unset. |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | No | `pubnet` | Stellar network used by wallet connection (`testnet` for testnet). |
+| `NEXT_PUBLIC_SOROBAN_RPC_URL` | For contract calls | Stellar SDK default | Soroban RPC endpoint used by contract hooks. |
+| `NEXT_PUBLIC_STELLAR_HUNTS_CONTRACT_ID` | For contract calls | unset | Game contract id. |
+| `NEXT_PUBLIC_STELLAR_HUNTS_NFT_CONTRACT_ID` | For contract calls | unset | Level-badge NFT contract id. |
+| `NEXT_PUBLIC_APP_URL` | No | `https://nft-hunt.com` | Public site origin used when generating referral links. |
+| `NEXT_PUBLIC_SHARE_URL` | No | falls back to `NEXT_PUBLIC_APP_URL` | Share-link base URL. |
+| `NEXTAUTH_SECRET` | For sign-in | unset | NextAuth session signing secret; validated by `lib/env.ts`. |
+| `NEXTAUTH_URL` | For sign-in | unset | Canonical NextAuth URL; validated by `lib/env.ts`. |
+
+Backend env variables (database, Redis, Stellar contract ids) are documented in
+[`backend/.env.example`](../backend/.env.example) and the
+[backend README](../backend/README.md).
+
 ## Getting Started
 
 ### Prerequisites

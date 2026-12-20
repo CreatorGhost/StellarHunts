@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { apiClient } from "@/lib/api";
 
 /**
  * SeasonalRewardBanner
@@ -9,12 +10,11 @@ import { useState, useEffect, useCallback } from "react";
  * live countdown to the next reward halving.
  *
  * Props:
- *  @prop {string}  apiBase   – Base URL for the backend API, e.g. "/api/v1"
  *  @prop {boolean} [compact] – Render a slim single-line variant
  *
- * The component fetches season info from GET {apiBase}/rewards/season and
- * polls every 60 seconds to pick up schedule changes without requiring a
- * full page reload.
+ * The component fetches season info from GET /rewards/season through the
+ * shared `apiClient` and polls every 60 seconds to pick up schedule changes
+ * without requiring a full page reload.
  */
 
 const POLL_INTERVAL_MS = 60_000;
@@ -79,28 +79,22 @@ function CountdownClock({ targetDate }) {
   );
 }
 
-export function SeasonalRewardBanner({ apiBase = "/api/v1", compact = false }) {
+export function SeasonalRewardBanner({ compact = false }) {
   const [seasonInfo, setSeasonInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const fetchSeasonInfo = useCallback(async () => {
     try {
-      const resp = await fetch(`${apiBase}/rewards/season`, {
-        headers: { "Content-Type": "application/json" },
-        // include credentials so the auth cookie travels with the request
-        credentials: "include",
-      });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      setSeasonInfo(data);
+      const resp = await apiClient.get("/rewards/season");
+      setSeasonInfo(resp.data);
       setError(null);
     } catch (err) {
       setError(err.message ?? "Failed to load season info");
     } finally {
       setLoading(false);
     }
-  }, [apiBase]);
+  }, []);
 
   useEffect(() => {
     fetchSeasonInfo();
