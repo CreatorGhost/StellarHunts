@@ -5,8 +5,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 
-import appConfig from 'config/app.config';
-import databaseConfig from 'config/database.config';
+import appConfig from '../config/app.config';
+import databaseConfig from '../config/database.config';
 
 import { validationOptions, validationSchema } from './config/config.validation';
 
