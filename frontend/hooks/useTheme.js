@@ -23,9 +23,10 @@ export const THEME_STORAGE_KEY = "stellarhunts.theme";
 export function useTheme() {
   const [theme, setThemeState] = useState("light");
 
-  // On mount, read the persisted choice or the system preference. The inline
-  // script in the root layout has already applied the class before hydration,
-  // so this only syncs React state with what is on the document.
+  // On mount, read the persisted choice or the system preference. The
+  // same-origin theme-init.js script in the root layout has already applied
+  // the class before hydration, so this only syncs React state with what is
+  // on the document.
   useEffect(() => {
     if (typeof window === "undefined") return;
 

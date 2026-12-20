@@ -136,7 +136,10 @@ export function buildCsp({
 
     // Scripts: same-origin only.  Next.js production builds do not need
     // unsafe-eval; if a third-party library reintroduces it that should be
-    // an explicit, reviewed addition.
+    // an explicit, reviewed addition.  The theme bootstrap runs from the
+    // same-origin /theme-init.js file rather than an inline script so this
+    // directive can stay strict (issue #1151; see
+    // docs/security/csp-inline-scripts.md before adding an inline script).
     "script-src 'self'",
 
     // Styles: same-origin + inline.  Next.js injects critical CSS inline;
