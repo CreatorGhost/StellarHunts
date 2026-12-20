@@ -158,6 +158,20 @@ export const validationSchema = Joi.object({
       then: Joi.valid(false),
     }),
   DATABASE_LOAD: Joi.boolean().default(false),
+  // Connection pool and timeouts (milliseconds), consumed in
+  // `config/database.config.ts` and passed to the pg driver.
+  DATABASE_POOL_MAX: Joi.number().integer().min(1).max(500).default(10),
+  DATABASE_POOL_MIN: Joi.number()
+    .integer()
+    .min(0)
+    .max(Joi.ref('DATABASE_POOL_MAX'))
+    .default(0),
+  DATABASE_CONNECTION_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(100)
+    .default(10000),
+  DATABASE_IDLE_TIMEOUT_MS: Joi.number().integer().min(0).default(30000),
+  DATABASE_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(0).default(30000),
 
   // ── Stellar / Soroban ────────────────────────────────────────────────
   STELLAR_MODE: Joi.string()
