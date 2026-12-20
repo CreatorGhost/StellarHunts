@@ -4,6 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { plainToInstance } from 'class-transformer';
 import { FindOptionsOrder, FindOptionsWhere, Repository } from 'typeorm';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { Puzzle } from './puzzle.entity';
@@ -12,7 +13,7 @@ import { UpdatePuzzleDto } from './dto/update-puzzle.dto';
 import { DailyPuzzleDto, PublicPuzzleDto } from './dto/public-puzzle.dto';
 import { sanitizeText } from '../common/sanitize-text';
 import { CRYPTOGRAPHY_PUZZLES } from './content/cryptography-puzzles';
-import { DAILY_BONUS_XP, pickDailyPuzzleId, utcDayKey } from './daily-puzzle';
+import { DAILY_BONUS_XP, pickDailyPuzzle, utcDayKey } from './daily-puzzle';
 import { PuzzleDifficulty } from './puzzle-difficulty.enum';
 
 export interface AdminPuzzleListQuery {
@@ -195,11 +196,7 @@ export class PuzzleService {
   /** The featured puzzle for today (UTC), without its solution or hint. */
   async getDailyPuzzle(now: Date = new Date()): Promise<DailyPuzzleDto> {
     const active = await this.puzzleRepository.find({ where: { isActive: true } });
-    const id = pickDailyPuzzleId(
-      active.map((p) => p.id),
-      now,
-    );
-    const puzzle = active.find((p) => p.id === id);
+    const puzzle = pickDailyPuzzle(active, now);
     if (!puzzle) throw new NotFoundException('No puzzle is available today');
     return plainToInstance(
       DailyPuzzleDto,
