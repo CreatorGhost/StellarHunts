@@ -20,14 +20,116 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 // browser-enforced `<meta http-equiv>` CSP/referrer headers into exported HTML.
 // See `docs/security/static-preview-headers.md` for required CDN/hosting rules.
 
+const STELLAR_CONNECT_SRC = [
+  "https://soroban-testnet.stellar.org",
+  "https://soroban.stellar.org",
+  "https://horizon-testnet.stellar.org",
+  "https://horizon.stellar.org",
+];
+
+// WalletConnect v2's default relay; only needed when QR pairing is enabled.
+const WALLETCONNECT_RELAY_ORIGIN = "wss://relay.walletconnect.com";
+
+function parseHttpOrigin(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function toWebSocketSource(value, { production = false } = {}) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "wss:") return `wss://${url.host}`;
+    if (url.protocol === "ws:") return production ? null : `ws://${url.host}`;
+    if (url.protocol === "https:") return `wss://${url.host}`;
+    if (url.protocol === "http:") return production ? null : `ws://${url.host}`;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function parseExtraConnectSrc(value, { production = false } = {}) {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .filter((entry) => {
+      if (!/^(https?|wss?):\/\//i.test(entry)) return false;
+      if (production && /^(http|ws):\/\//i.test(entry)) return false;
+      return true;
+    });
+}
+
 /**
  * Build the CSP string.
  *
  * Kept as a function so it can be imported and tested in
  * `frontend/scripts/check-security-headers.js` without executing the full
  * Next.js config.
+ *
+ * WebSocket policy is environment-specific (issue #1148):
+ *  - development: `ws:` / `wss:` are allowed for local Socket.IO and
+ *    WalletConnect pairing.
+ *  - production: only explicit `wss://` origins are allowed — the backend
+ *    WebSocket origin derived from an `https://` `NEXT_PUBLIC_API_URL`, an
+ *    optional `NEXT_PUBLIC_SOCKET_URL`, the WalletConnect relay when
+ *    `NEXT_PUBLIC_WC_PROJECT_ID` is configured, and extra origins listed in
+ *    `NEXT_PUBLIC_CSP_CONNECT_SRC`. See docs/security/frontend-csp.md.
  */
-export function buildCsp() {
+export function buildCsp({
+  nodeEnv = process.env.NODE_ENV,
+  apiUrl = process.env.NEXT_PUBLIC_API_URL,
+  socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL,
+  walletConnectProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID,
+  extraConnectSrc = process.env.NEXT_PUBLIC_CSP_CONNECT_SRC,
+} = {}) {
+  const isProduction = nodeEnv === "production";
+  const connectSources = ["'self'", ...STELLAR_CONNECT_SRC];
+
+  // Backend API origin (REST calls). Dev falls back to the local backend.
+  if (apiUrl) {
+    const apiOrigin = parseHttpOrigin(apiUrl);
+    if (apiOrigin) connectSources.push(apiOrigin);
+  } else if (!isProduction) {
+    connectSources.push("http://localhost:3001");
+  }
+
+  if (socketUrl) {
+    const socketSource = toWebSocketSource(socketUrl, { production: isProduction });
+    if (socketSource) connectSources.push(socketSource);
+  }
+
+  if (isProduction) {
+    // Secure Socket.IO origin for a hosted backend (https://host → wss://host).
+    const apiWsSource = toWebSocketSource(apiUrl, { production: true });
+    if (apiWsSource) connectSources.push(apiWsSource);
+
+    if (walletConnectProjectId) connectSources.push(WALLETCONNECT_RELAY_ORIGIN);
+
+    for (const source of parseExtraConnectSrc(extraConnectSrc, { production: true })) {
+      connectSources.push(source);
+    }
+  } else {
+    // Local development only: broad WebSocket schemes support a local
+    // Socket.IO server and WalletConnect pairing. Production uses explicit
+    // wss:// origins instead of these wildcards.
+    connectSources.push("ws:", "wss:");
+
+    for (const source of parseExtraConnectSrc(extraConnectSrc, { production: false })) {
+      connectSources.push(source);
+    }
+  }
+
+  const connectSrc = [...new Set(connectSources)].join(" ");
+
   const directives = [
     // Restrict everything not explicitly listed to same-origin.
     "default-src 'self'",
@@ -51,12 +153,11 @@ export function buildCsp() {
     "img-src 'self' data: blob: https:",
 
     // XHR / fetch / WebSocket connections allowed to:
-    //   • same-origin (API calls to the NestJS backend via proxy)
-    //   • Soroban testnet RPC (direct horizon/soroban calls from the browser)
-    //   • Soroban pubnet RPC
-    //   • Stellar Horizon (transaction submission)
-    //   • ws:/wss: for Socket.IO in development and production respectively
-    "connect-src 'self' https://soroban-testnet.stellar.org https://soroban.stellar.org https://horizon-testnet.stellar.org https://horizon.stellar.org wss: ws:",
+    //   • same-origin
+    //   • Soroban testnet/public RPC and Stellar Horizon
+    //   • configured backend API / Socket.IO origin(s) (see buildCsp above)
+    //   • dev only: ws:/wss: wildcards; production: explicit wss:// origins
+    `connect-src ${connectSrc}`,
 
     // Workers: same-origin + blob (some bundlers create blob-worker URLs).
     "worker-src 'self' blob:",
