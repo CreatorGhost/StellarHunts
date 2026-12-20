@@ -50,6 +50,20 @@ redis    ─┘
 Each service uses Docker health checks so a dependent service only starts
 once its dependency is ready.
 
+### Redis dependency and no-Redis development
+
+Redis is optional for booting the API and serving PostgreSQL-backed endpoints,
+but the Compose backend health check calls `/api/v1/health/ready`, which
+requires a Redis `PONG`. If Redis is stopped, the backend becomes unhealthy and
+the frontend does not start. Cache-backed reads (user profiles, streak
+leaderboard) fall back to PostgreSQL when Redis is unreachable; HTTP/WebSocket
+rate limiting is in-process and puzzle submission limits use PostgreSQL.
+
+`docker compose up -d postgres redis` starts Redis for a native backend, and
+`docker compose stop redis` tests the no-Redis degraded mode. See
+[`redis-dev-setup.md`](redis-dev-setup.md) for the full no-Redis vs
+Redis-enabled capability matrix and all Compose commands.
+
 ## Configuration
 
 Docker Compose reads variables from a `.env` file in the repository root.
@@ -154,6 +168,15 @@ deploying to production, review the following:
 - **HTTPS**: Terminate TLS at a reverse proxy (nginx, Caddy, AWS ALB) in
   front of both the backend (3001) and frontend (3000).  The frontend HSTS
   header requires HTTPS to be effective.
+- **Reverse proxy IPs**: Set `TRUST_PROXY` to the proxy hop count or trusted
+  proxy address list (e.g. `TRUST_PROXY=1` or `TRUST_PROXY=loopback`) so
+  rate limiting uses the real client IP from `X-Forwarded-For`. Leave it
+  `false` when the backend is exposed directly.
+- **CORS origin**: Set `FRONTEND_URL` to the deployed frontend origin. It is
+  required in production; wildcard (`*`) origins and wildcard with
+  credentials are rejected at startup.
+- **Payload limits**: JSON and urlencoded request bodies are limited to 1mb;
+  larger requests receive HTTP 413.
 - **Image tags**: Pin image tags in production (e.g., `postgres:15.6-alpine`)
   instead of minor-version floating tags.
 

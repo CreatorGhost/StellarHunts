@@ -21,6 +21,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Pagination from "@/components/Pagination";
+import { apiClient } from "@/lib/api";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -50,9 +51,6 @@ const TYPE_ICONS = {
   badge:  "🏅",
   token:  "🪙",
 };
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -215,16 +213,8 @@ export default function RewardHistoryPage() {
       // once auth is wired up.
       const userId = "current-user"; // TODO: replace with auth store
 
-      const res = await fetch(`${API_BASE}/reward/user/${userId}/claims`, {
-        headers: { "Content-Type": "application/json" },
-        // next: { revalidate: 60 } — client component so no cache hint
-      });
-
-      if (!res.ok) {
-        throw new Error(`API error ${res.status}: ${res.statusText}`);
-      }
-
-      const data = await res.json();
+      const res = await apiClient.get(`/reward/user/${userId}/claims`);
+      const data = res.data;
       // Normalise: the API may return the claims array directly or wrapped.
       const claims = Array.isArray(data) ? data : (data.claims ?? []);
       // Sort newest first

@@ -5,8 +5,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 
-import appConfig from 'config/app.config';
-import databaseConfig from 'config/database.config';
+import appConfig from '../config/app.config';
+import databaseConfig from '../config/database.config';
 
 import { validationOptions, validationSchema } from './config/config.validation';
 
@@ -110,6 +110,25 @@ import { GlobalExceptionFilter } from './common/exceptions/global-exception.filt
           configService.get('NODE_ENV') !== 'production' &&
           configService.get('database.synchronize') === true,
         migrationsRun: configService.get('database.migrationsRun') === true,
+        // Bound the pg pool and its waits so load spikes or slow queries fail
+        // fast instead of exhausting connections and hanging requests.
+        poolSize: configService.get<number>('database.poolMax'),
+        connectTimeoutMS: configService.get<number>(
+          'database.connectionTimeoutMs',
+        ),
+        extra: {
+          max: configService.get<number>('database.poolMax'),
+          min: configService.get<number>('database.poolMin'),
+          connectionTimeoutMillis: configService.get<number>(
+            'database.connectionTimeoutMs',
+          ),
+          idleTimeoutMillis: configService.get<number>(
+            'database.idleTimeoutMs',
+          ),
+          statement_timeout: configService.get<number>(
+            'database.statementTimeoutMs',
+          ),
+        },
       }),
     }),
     AchievementModule,

@@ -4,6 +4,8 @@ Next.js custom HTTP response headers defined via `headers()` in [`frontend/next.
 
 To prevent preview or static deployments from silently losing security headers (issue #1150), StellarHunts enforces a deploy-time guard and generates hosting-level header artifacts automatically.
 
+> **Inline scripts:** the policy below keeps `script-src 'self'`. Do not add inline `<script>` blocks to pages or layouts — see [`csp-inline-scripts.md`](./csp-inline-scripts.md) for the theme bootstrap change and the supported alternatives (issue #1151).
+
 ---
 
 ## Deploy-Time Enforcement
@@ -33,7 +35,7 @@ Any CDN, reverse proxy, or static hosting platform serving an exported StellarHu
 
 | Header | Required Value |
 | --- | --- |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://soroban-testnet.stellar.org https://soroban.stellar.org https://horizon-testnet.stellar.org https://horizon.stellar.org wss: ws:; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests` |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://soroban-testnet.stellar.org https://soroban.stellar.org https://horizon-testnet.stellar.org https://horizon.stellar.org; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests`. Production builds add configured API/Socket.IO/WalletConnect origins; see [frontend-csp.md](frontend-csp.md). |
 | `X-Frame-Options` | `DENY` |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
@@ -49,7 +51,7 @@ Generated automatically at `out/_headers` by `scripts/build-preview.mjs`:
 
 ```text
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://soroban-testnet.stellar.org https://soroban.stellar.org https://horizon-testnet.stellar.org https://horizon.stellar.org wss: ws:; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://soroban-testnet.stellar.org https://soroban.stellar.org https://horizon-testnet.stellar.org https://horizon.stellar.org; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -65,7 +67,7 @@ Generated automatically at `out/vercel.json` by `scripts/build-preview.mjs`.
 #### Nginx / Reverse Proxy
 
 ```nginx
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://soroban-testnet.stellar.org https://soroban.stellar.org https://horizon-testnet.stellar.org https://horizon.stellar.org wss: ws:; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://soroban-testnet.stellar.org https://soroban.stellar.org https://horizon-testnet.stellar.org https://horizon.stellar.org; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" always;
 add_header X-Frame-Options "DENY" always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;

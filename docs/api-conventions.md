@@ -18,9 +18,16 @@ Every browser-to-backend request uses the same URL shape:
   `http://localhost:3001` in development):
 
   ```js
-  import { apiUrl } from "@/lib/api";
+  import { apiClient, apiUrl, ApiError } from "@/lib/api";
   apiUrl("/auth/login"); // → http://localhost:3001/api/v1/auth/login
+  await apiClient.get("/rewards"); // GET http://localhost:3001/api/v1/rewards
   ```
+
+- `apiClient` is the single axios instance for backend calls. Its request
+  interceptor applies JSON/credential defaults; its response interceptor
+  converts failures (including backend array `message` payloads) into a typed
+  `ApiError` with `status`, `code`, `data`, and `cause`. See
+  `frontend/README.md` for the `NEXT_PUBLIC_API_URL` environment contract.
 
 - Examples: `POST /auth/login` → `POST /api/v1/auth/login`,
   `GET /users/:id/inventory/nfts` → `GET /api/v1/users/:id/inventory/nfts`.

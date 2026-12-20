@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server';
-import axios from 'axios';
-import { apiUrl } from '@/lib/api';
+import { NextResponse } from "next/server";
+import { apiClient } from "@/lib/api";
 
 /**
  * Authenticated proxy for referral tracking.
@@ -37,7 +36,6 @@ export async function POST(request) {
       );
     }
 
-    const backendUrl = apiUrl('/referrals/track');
     const headers = {};
 
     if (authHeader) {
@@ -51,16 +49,16 @@ export async function POST(request) {
     }
 
     try {
-      const response = await axios.post(
-        backendUrl,
+      const response = await apiClient.post(
+        "/referrals/track",
         { referrerId, newUserId },
-        { headers, withCredentials: true }
+        { headers }
       );
 
       return NextResponse.json(response.data, { status: response.status });
     } catch (backendError) {
-      const status = backendError.response?.status || 500;
-      const data = backendError.response?.data || { error: 'Failed to track referral' };
+      const status = backendError.cause?.response?.status ?? backendError.status ?? 500;
+      const data = backendError.data || { error: 'Failed to track referral' };
       return NextResponse.json(data, { status });
     }
   } catch (error) {

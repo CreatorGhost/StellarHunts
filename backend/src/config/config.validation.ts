@@ -30,10 +30,10 @@ import * as Joi from 'joi';
  * - `abortEarly: false` reports every invalid key at once instead of only the
  *   first, so a misconfigured deployment is fixed in one pass.
  * - `allowUnknown: true` keeps variables this schema does not model (e.g.
- *   `DATABASE_MIGRATIONS_RUN`, consumed directly in `config/database.config.ts`)
- *   from blocking startup. Unknown keys are still rejected with
- *   `allowUnknown: false` in the spec, which is how the schema is held
- *   accountable for covering everything `.env.example` documents.
+ *   script-only `SEED_*` / `BENCH_*` settings) from blocking startup.
+ *   Unknown keys are still rejected with `allowUnknown: false` in the spec,
+ *   which is how the schema is held accountable for covering everything
+ *   `.env.example` documents (and vice versa).
  */
 export const validationOptions = {
   allowUnknown: true,
@@ -152,8 +152,11 @@ export const STELLAR_MODE_DEFAULT = 'live';
  */
 export const validationSchema = Joi.object({
   // ── Application ──────────────────────────────────────────────────────
+  // `staging` is accepted because `config/app.config.ts` treats it as a
+  // non-local environment (Swagger off by default); rejecting it here made
+  // that branch unreachable.
   NODE_ENV: Joi.string()
-    .valid('development', 'test', 'production')
+    .valid('development', 'test', 'staging', 'production')
     .default('development'),
   PORT: Joi.number().port().default(3001),
   // CORS origin allow-list entry (see `corsOrigin` above).
@@ -205,6 +208,10 @@ export const validationSchema = Joi.object({
       then: Joi.valid(false),
     }),
   DATABASE_LOAD: Joi.boolean().default(false),
+  // Run pending TypeORM migrations on startup (`config/database.config.ts`).
+  DATABASE_MIGRATIONS_RUN: Joi.boolean().default(false),
+  // SQL query logging for the CLI data source (`src/database/data-source.ts`).
+  TYPEORM_LOGGING: Joi.boolean().default(false),
 
   // ── Stellar / Soroban ────────────────────────────────────────────────
   STELLAR_MODE: Joi.string()
@@ -222,6 +229,17 @@ export const validationSchema = Joi.object({
   SOROBAN_NFT_CONTRACT_ID: liveModeOnly(contractId),
   STELLAR_HUNTS_CONTRACT_ID: liveModeOnly(contractId),
   STELLAR_HUNTS_NFT_CONTRACT_ID: liveModeOnly(contractId),
+  // Custodian key that signs mint transactions in `live` mode. Not required
+  // here because `StellarHandlerService` also accepts the legacy
+  // `STELLAR_SECRET_KEY` name; the service fails the claim if neither is set.
+  STELLAR_CUSTODIAN_SECRET_KEY: Joi.string().trim().allow(''),
+  // Overrides the passphrase derived from the network (defaults to testnet).
+  STELLAR_NETWORK_PASSPHRASE: Joi.string().trim(),
+  // Soroban transaction tuning; `StellarHandlerService` applies its own
+  // defaults when these are unset.
+  SOROBAN_TX_FEE_STROOPS: Joi.number().integer().positive(),
+  SOROBAN_CONFIRM_POLL_INTERVAL_MS: Joi.number().integer().positive(),
+  SOROBAN_CONFIRM_TIMEOUT_MS: Joi.number().integer().positive(),
 
   // ── Redis (optional — the app boots with degraded caching when unset) ─
   REDIS_URL: Joi.string().allow('').default(''),
@@ -233,4 +251,6 @@ export const validationSchema = Joi.object({
   REDIS_DB: Joi.alternatives()
     .try(Joi.number().integer().min(0), Joi.valid(''))
     .default(''),
+  // Key prefix for cache entries (`src/cache/cache.service.ts`).
+  CACHE_NAMESPACE: Joi.string().trim().default('stellarhunts'),
 });
