@@ -436,6 +436,133 @@ describe('Config validation schema', () => {
     });
   });
 
+  describe('CORS origin validation (FRONTEND_URL, issue #1180)', () => {
+    it.each([
+      'http://localhost:3000',
+      'http://127.0.0.1:3001',
+      'https://app.example.com',
+      'https://app.example.com:8443',
+    ])('accepts valid http(s) origin %s', (origin) => {
+      const { error } = validationSchema.validate(
+        { ...baseEnv(), FRONTEND_URL: origin },
+        validationOptions,
+      );
+
+      expect(error).toBeUndefined();
+    });
+
+    it.each([
+      '',
+      'not-a-url',
+      'ftp://app.example.com',
+      'https://app.example.com/',
+      'https://app.example.com/path',
+      'https://user:pass@app.example.com',
+      'https://app.example.com?debug=1',
+      'https://app.example.com#section',
+      'http://localhost:3000,https://app.example.com',
+      ' http://localhost:3000',
+    ])('rejects invalid CORS origin %j', (origin) => {
+      const { error } = validationSchema.validate(
+        { ...baseEnv(), FRONTEND_URL: origin },
+        validationOptions,
+      );
+
+      expect(error).toBeDefined();
+      expect(error.details.some((d) => d.path.includes('FRONTEND_URL'))).toBe(true);
+    });
+  });
+
+  describe('SWAGGER_ENABLED validation (issue #1180)', () => {
+    it('defaults to false when omitted', () => {
+      const { error, value } = validationSchema.validate(baseEnv(), validationOptions);
+
+      expect(error).toBeUndefined();
+      expect(value.SWAGGER_ENABLED).toBe('false');
+    });
+
+    it.each(['true', 'false'])('accepts the lowercase value %s', (flag) => {
+      const { error, value } = validationSchema.validate(
+        { ...baseEnv(), SWAGGER_ENABLED: flag },
+        validationOptions,
+      );
+
+      expect(error).toBeUndefined();
+      expect(value.SWAGGER_ENABLED).toBe(flag);
+    });
+
+    it.each(['TRUE', 'False', 'yes', 'no', 'on', 'off', '1', '0', ''])(
+      'rejects invalid value %j',
+      (flag) => {
+        const { error } = validationSchema.validate(
+          { ...baseEnv(), SWAGGER_ENABLED: flag },
+          validationOptions,
+        );
+
+        expect(error).toBeDefined();
+        expect(error.details.some((d) => d.path.includes('SWAGGER_ENABLED'))).toBe(true);
+      },
+    );
+  });
+
+  describe('API_VERSION validation (issue #1180)', () => {
+    it('defaults to v1 when omitted', () => {
+      const { error, value } = validationSchema.validate(baseEnv(), validationOptions);
+
+      expect(error).toBeUndefined();
+      expect(value.API_VERSION).toBe('v1');
+    });
+
+    it.each(['v1', 'v2', 'v10', 'api/v1'])('accepts %s', (version) => {
+      const { error, value } = validationSchema.validate(
+        { ...baseEnv(), API_VERSION: version },
+        validationOptions,
+      );
+
+      expect(error).toBeUndefined();
+      expect(value.API_VERSION).toBe(version);
+    });
+
+    it('trims surrounding whitespace', () => {
+      const { error, value } = validationSchema.validate(
+        { ...baseEnv(), API_VERSION: ' v2 ' },
+        validationOptions,
+      );
+
+      expect(error).toBeUndefined();
+      expect(value.API_VERSION).toBe('v2');
+    });
+
+    it('accepts a blank value because runtime resolves it to v1', () => {
+      const { error, value } = validationSchema.validate(
+        { ...baseEnv(), API_VERSION: '' },
+        validationOptions,
+      );
+
+      expect(error).toBeUndefined();
+      expect(value.API_VERSION).toBe('');
+    });
+
+    it.each([
+      '1',
+      'v',
+      'v1.2',
+      'v1/',
+      'api/v1/extra',
+      '../v1',
+      'API_V1',
+      'v1;rm -rf /',
+    ])('rejects invalid version %j', (version) => {
+      const { error } = validationSchema.validate(
+        { ...baseEnv(), API_VERSION: version },
+        validationOptions,
+      );
+
+      expect(error).toBeDefined();
+      expect(error.details.some((d) => d.path.includes('API_VERSION'))).toBe(true);
+    });
+  });
+
   describe('backend/.env.example agrees with the schema (issue #492)', () => {
     it('parses the documented keys', () => {
       const documented = readEnvExample();
@@ -518,6 +645,13 @@ describe('Config validation schema', () => {
       const documented = readEnvExample();
 
       expect(['testnet', 'pubnet']).toContain(documented.STELLAR_NETWORK);
+    });
+
+    it('documents API_VERSION and SWAGGER_ENABLED (issue #1180)', () => {
+      const documented = readEnvExample();
+
+      expect(documented.API_VERSION).toBe('v1');
+      expect(documented.SWAGGER_ENABLED).toBe('false');
     });
 
     it('documents a live-mode configuration that the schema accepts', () => {

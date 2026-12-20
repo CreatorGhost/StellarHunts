@@ -110,8 +110,9 @@ API_VERSION=v1
 |--------------------|----------|--------------------------|------------------------------|----------------------------------------------------------------|
 | `PORT`             | No       | `3001` (this repo's convention) | runtime / shell flag     | TCP port the HTTP server binds to. The sample `.env` above sets it to 3001. |
 | `NODE_ENV`         | No       | `development`            | `backend/src/main.ts`        | Toggle between dev / test / prod behaviour.                     |
-| `FRONTEND_URL`     | No       | `http://localhost:3000`  | `config/app.config.ts`       | Origin allowed by CORS (`origin` field).                       |
-| `API_VERSION`      | No       | _unset_                  | `config/app.config.ts`       | API versioning prefix used by the NestJS setup.                |
+| `FRONTEND_URL`     | No       | `http://localhost:3000`  | `config/app.config.ts`       | CORS origin (`origin` field). Must be an `http(s)` origin (`scheme://host[:port]`) with no path, trailing slash, query, fragment, or credentials (validated in `config/config.validation.ts`, #1180). |
+| `API_VERSION`      | No       | `v1`                     | `config/app.config.ts`       | API versioning prefix used by the NestJS setup. Accepts `vN` or `api/vN`; blank falls back to `v1` (#1180). |
+| `SWAGGER_ENABLED`  | No       | `false`                  | `config/app.config.ts`       | Exposes Swagger UI and `/docs-json` in production/staging/test when exactly `true`; development serves `/docs` by default (#1180). |
 | `DATABASE_HOST`    | Yes (DB) | `localhost`              | `config/database.config.ts`  | PostgreSQL host.                                               |
 | `DATABASE_PORT`    | No       | `5432`                   | `config/database.config.ts`  | PostgreSQL TCP port.                                           |
 | `DATABASE_USER`    | Yes (DB) | _unset_                  | `config/database.config.ts`  | PostgreSQL username.                                           |
@@ -335,6 +336,9 @@ npm run format
 The backend is configured to accept requests from
 `http://localhost:3000` (frontend dev server) with credentials enabled.
 For production, update `FRONTEND_URL` in your environment configuration.
+It must be a bare `http(s)` origin (`scheme://host[:port]`); values with a
+path, trailing slash, query, fragment, or credentials fail startup validation
+(#1180).
 
 ## Modules
 
@@ -382,7 +386,9 @@ to inspect and send example requests. The raw OpenAPI document is available at
 `/docs-json`, and the checked-in reference is generated with `npm run openapi:generate`.
 
 Swagger is disabled by default in production, staging, and test environments.
-Set `SWAGGER_ENABLED=true` to expose it there. For example, once enabled:
+Set `SWAGGER_ENABLED=true` (exactly `true` or `false`; other values are rejected
+at startup by the config schema, #1180) to expose it there. For example, once
+enabled:
 
 ```sh
 curl http://localhost:3001/docs-json
